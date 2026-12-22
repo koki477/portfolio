@@ -507,10 +507,6 @@
           <figcaption class="travel-caption">横浜DeNAベイスターズを応援しています！</figcaption>
         </figure>
         <figure class="travel-card">
-          <img src="./images/travel-yokohama-ship.jpg" alt="横浜港と氷川丸の風景" class="travel-thumb" loading="lazy" />
-          <figcaption class="travel-caption">旅行が好きで、港や海辺の景色をよく撮りに行きます。</figcaption>
-        </figure>
-        <figure class="travel-card">
           <img src="./images/travel-goshuin.jpg" alt="五重塔と御朱印帳" class="travel-thumb" loading="lazy" />
           <figcaption class="travel-caption">御朱印を集めるのも好きで、神社仏閣を巡っています。</figcaption>
         </figure>
@@ -576,7 +572,77 @@
       <path class="star-piece" data-piece="4" d="M100 100 L66 111 L16 73 L79 71 Z" fill="url(#starBlue1)" />
     </svg>
     <div class="blue-star-message" id="blueStarMessage">
-      &#9733; Complete! Thank you for scrolling!
+      &#9733; Complete! Click to play?
+    </div>
+  </div>
+
+  <!-- ========================================
+       隠しミニゲーム：Star Catcher（流れ星キャッチ）
+       ======================================== -->
+  <div
+    class="sc-modal"
+    id="starCatcherModal"
+    role="dialog"
+    aria-modal="true"
+    aria-labelledby="scModalTitle"
+    hidden
+  >
+    <div class="sc-backdrop" id="scBackdrop"></div>
+    <div class="sc-panel">
+      <div class="sc-header">
+        <div>
+          <span class="sc-kicker">STAR CATCHER</span>
+          <h2 class="sc-title" id="scModalTitle">流れ星キャッチ</h2>
+        </div>
+        <button
+          type="button"
+          class="sc-close"
+          id="scCloseBtn"
+          aria-label="ミニゲームを閉じる"
+        >
+          &times;
+        </button>
+      </div>
+
+      <!-- プレイ中HUD -->
+      <div class="sc-hud">
+        <div class="sc-hud-item">
+          <span class="sc-hud-label">TIME</span>
+          <strong class="sc-hud-value" id="scTime">20</strong>
+        </div>
+        <div class="sc-hud-item">
+          <span class="sc-hud-label">SCORE</span>
+          <strong class="sc-hud-value"><span id="scScore">0</span><small> / 100</small></strong>
+        </div>
+      </div>
+
+      <!-- ゲーム盤面 -->
+      <div class="sc-board" id="scBoard">
+        <canvas id="scCanvas" class="sc-canvas" width="600" height="380"></canvas>
+
+        <!-- スタート画面オーバーレイ -->
+        <div class="sc-overlay" id="scStartOverlay">
+          <p class="sc-overlay-title">20秒で80点クリア！101点超えを目指そう！</p>
+          <p class="sc-overlay-desc">マウス移動・←/→キー・スマホのタッチスライドでかごを動かせます。</p>
+          <ul class="sc-legend">
+            <li><span class="sc-dot sc-dot--small"></span>小さな星：<strong>+1点</strong></li>
+            <li><span class="sc-dot sc-dot--large"></span>大きな星：<strong>+3点</strong></li>
+            <li><span class="sc-dot sc-dot--orange"></span>C3オレンジの星：<strong>+5点</strong></li>
+          </ul>
+          <button type="button" class="btn btn-primary" id="scStartBtn">スタート</button>
+        </div>
+
+        <!-- リザルト画面オーバーレイ -->
+        <div class="sc-overlay" id="scResultOverlay" hidden>
+          <p class="sc-result-badge" id="scResultBadge">CLEAR!</p>
+          <p class="sc-result-score"><span id="scResultScore">0</span> 点</p>
+          <p class="sc-overlay-desc" id="scResultMessage">おめでとうございます！100点達成！</p>
+          <div class="sc-actions">
+            <button type="button" class="btn btn-primary" id="scRetryBtn">もう一度遊ぶ</button>
+            <button type="button" class="btn btn-secondary" id="scResultCloseBtn">閉じる</button>
+          </div>
+        </div>
+      </div>
     </div>
   </div>
 

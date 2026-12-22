@@ -1114,7 +1114,23 @@ p {
   }
 }
 
-/* 5つのピースが揃ったときの完成状態（光るglow演出） */
+/* 5つのピースが揃ったときの完成状態（光るglow演出＋クリックでミニゲーム起動） */
+.blue-star-overlay.is-complete {
+  pointer-events: auto;
+  cursor: pointer;
+}
+
+.blue-star-overlay.is-complete:hover .blue-star-svg {
+  filter: drop-shadow(0 0 18px rgba(56, 189, 248, 0.95))
+    drop-shadow(0 0 32px rgba(2, 132, 199, 0.75));
+  transform: scale(1.1) rotate(8deg);
+}
+
+.blue-star-overlay.is-complete:hover .blue-star-message {
+  border-color: #0284c7;
+  transform: translateY(-2px) scale(1.03);
+}
+
 .blue-star-overlay.is-complete .blue-star-svg {
   opacity: 0.96;
   filter: drop-shadow(0 0 12px rgba(56, 189, 248, 0.85))
@@ -1448,6 +1464,256 @@ p {
   .brand-sub {
     display: none;
   }
+}
+
+/* ============================================================
+   隠しミニゲーム：Star Catcher（流れ星キャッチ）
+   ============================================================ */
+.sc-modal {
+  position: fixed;
+  inset: 0;
+  z-index: 350;
+  display: grid;
+  place-items: center;
+  padding: 16px;
+}
+
+.sc-modal[hidden] {
+  display: none;
+}
+
+.sc-backdrop {
+  position: absolute;
+  inset: 0;
+  background-color: rgba(15, 23, 42, 0.72);
+  backdrop-filter: blur(5px);
+}
+
+.sc-panel {
+  position: relative;
+  z-index: 1;
+  width: 100%;
+  max-width: 660px;
+  max-height: 92vh;
+  overflow-y: auto;
+  background-color: var(--color-surface);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-lg);
+  padding: 20px;
+  color: var(--color-text);
+  box-shadow: 0 24px 64px rgba(2, 6, 23, 0.45);
+}
+
+.sc-header {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 12px;
+}
+
+.sc-kicker {
+  display: inline-block;
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: 0.14em;
+  color: var(--color-accent);
+}
+
+.sc-title {
+  font-size: 20px;
+  font-weight: 800;
+  color: var(--color-text);
+  margin-top: 2px;
+}
+
+.sc-close {
+  width: 38px;
+  height: 38px;
+  border-radius: 50%;
+  border: 1px solid var(--color-border);
+  background-color: var(--color-bg-alt);
+  color: var(--color-text);
+  font-size: 22px;
+  line-height: 1;
+  cursor: pointer;
+  flex-shrink: 0;
+}
+
+.sc-close:hover {
+  border-color: var(--color-accent-border);
+  color: var(--color-accent);
+}
+
+.sc-hud {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 10px;
+}
+
+.sc-hud-item {
+  flex: 1;
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  padding: 8px 14px;
+  border-radius: var(--radius-md);
+  background-color: var(--color-bg-alt);
+  border: 1px solid var(--color-border);
+}
+
+.sc-hud-label {
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  color: var(--color-text-muted);
+}
+
+.sc-hud-value {
+  font-size: 24px;
+  font-weight: 800;
+  color: var(--color-text);
+  font-variant-numeric: tabular-nums;
+}
+
+.sc-hud-value small {
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--color-text-muted);
+}
+
+.sc-board {
+  position: relative;
+  width: 100%;
+  aspect-ratio: 600 / 380;
+  border-radius: var(--radius-md);
+  overflow: hidden;
+  /* 横浜の夕景写真を背景にし、ライトモードでは少しだけ暗くして白星も見やすくする */
+  background: linear-gradient(rgba(15, 23, 42, 0.2), rgba(15, 23, 42, 0.28)),
+    url("./images/sc-bg-yokohama.jpg") center / cover no-repeat;
+  border: 1px solid var(--color-border);
+  touch-action: none;
+  user-select: none;
+}
+
+[data-theme="dark"] .sc-board {
+  /* ダークモード時は夕景の上に夜空の濃いベールを重ねる */
+  background: linear-gradient(rgba(9, 15, 30, 0.58), rgba(15, 23, 42, 0.68)),
+    url("./images/sc-bg-yokohama.jpg") center / cover no-repeat;
+  border-color: rgba(125, 211, 252, 0.3);
+}
+
+.sc-canvas {
+  width: 100%;
+  height: 100%;
+  display: block;
+}
+
+.sc-overlay {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  padding: 20px;
+  text-align: center;
+  background-color: rgba(15, 23, 42, 0.56);
+  backdrop-filter: blur(4px);
+  color: #f8fafc;
+}
+
+.sc-overlay[hidden] {
+  display: none;
+}
+
+.sc-overlay-title {
+  font-size: 22px;
+  font-weight: 800;
+}
+
+.sc-overlay-desc {
+  font-size: 13px;
+  color: #e2e8f0;
+  max-width: 420px;
+}
+
+.sc-legend {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 10px 16px;
+  margin: 4px 0 6px;
+  font-size: 13px;
+}
+
+.sc-legend li {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.sc-dot {
+  display: inline-block;
+  border-radius: 50%;
+  border: 1.5px solid rgba(15, 23, 42, 0.45);
+}
+
+/* ライトモード：小=白 / 大=青 / オレンジ */
+.sc-dot--small {
+  width: 10px;
+  height: 10px;
+  background-color: #ffffff;
+}
+
+.sc-dot--large {
+  width: 15px;
+  height: 15px;
+  background-color: #0284c7;
+}
+
+.sc-dot--orange {
+  width: 11px;
+  height: 11px;
+  background-color: #f97316;
+}
+
+/* ダークモード：小=青 / 大=白 / オレンジ */
+[data-theme="dark"] .sc-dot--small {
+  background-color: #38bdf8;
+}
+
+[data-theme="dark"] .sc-dot--large {
+  background-color: #ffffff;
+}
+
+.sc-result-badge {
+  font-size: 30px;
+  font-weight: 800;
+  letter-spacing: 0.06em;
+  color: #fde047;
+  text-shadow: 0 0 18px rgba(253, 224, 71, 0.7);
+}
+
+.sc-result-badge.is-retry {
+  color: #bae6fd;
+  text-shadow: none;
+}
+
+.sc-result-score {
+  font-size: 32px;
+  font-weight: 800;
+  color: #ffffff;
+}
+
+.sc-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 10px;
+  margin-top: 6px;
 }
 
 @media (prefers-reduced-motion: reduce) {

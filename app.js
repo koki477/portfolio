@@ -16,6 +16,7 @@ document.addEventListener("DOMContentLoaded", () => {
   initScrollReveal();
   initBlueStarScroll();
   initSecretGallery();
+  initStarCatcherGame();
 });
 
 window.addEventListener("load", () => {
@@ -361,4 +362,311 @@ function initSecretGallery() {
       closeModal();
     }
   });
+}
+
+/**
+ * 6. 隠しミニゲーム：Star Catcher（流れ星キャッチ）
+ * 20秒で100点を目指すCanvasミニゲーム。ライト／ダークモード配色と連動。
+ */
+function initStarCatcherGame() {
+  const starOverlay = document.getElementById("blueStarOverlay");
+  const modal = document.getElementById("starCatcherModal");
+  const backdrop = document.getElementById("scBackdrop");
+  const closeBtn = document.getElementById("scCloseBtn");
+  const resultCloseBtn = document.getElementById("scResultCloseBtn");
+  const startBtn = document.getElementById("scStartBtn");
+  const retryBtn = document.getElementById("scRetryBtn");
+  const startOverlay = document.getElementById("scStartOverlay");
+  const resultOverlay = document.getElementById("scResultOverlay");
+  const resultBadge = document.getElementById("scResultBadge");
+  const resultScoreEl = document.getElementById("scResultScore");
+  const resultMsgEl = document.getElementById("scResultMessage");
+  const timeEl = document.getElementById("scTime");
+  const scoreEl = document.getElementById("scScore");
+  const boardEl = document.getElementById("scBoard");
+  const canvas = document.getElementById("scCanvas");
+
+  if (!starOverlay || !modal || !canvas || !boardEl) return;
+
+  const ctx = canvas.getContext("2d");
+  const W = canvas.width;
+  const H = canvas.height;
+
+  const GAME_DURATION = 20;
+  const CLEAR_SCORE = 80;
+  const SUPER_SCORE = 101;
+
+  let running = false;
+  let rafId = null;
+  let lastTime = 0;
+  let timeLeft = GAME_DURATION;
+  let score = 0;
+  let spawnTimer = 0;
+  let stars = [];
+  let popups = [];
+  let keys = { left: false, right: false };
+
+  const basket = { x: W / 2, y: H - 36, w: 92, h: 18 };
+
+  const isDarkMode = () =>
+    document.documentElement.getAttribute("data-theme") === "dark";
+
+  const drawStarShape = (x, y, r, color) => {
+    ctx.save();
+    ctx.translate(x, y);
+    ctx.beginPath();
+    for (let i = 0; i < 5; i++) {
+      const outer = (i * 4 * Math.PI) / 5 - Math.PI / 2;
+      const inner = outer + (2 * Math.PI) / 10;
+      if (i === 0) ctx.moveTo(Math.cos(outer) * r, Math.sin(outer) * r);
+      else ctx.lineTo(Math.cos(outer) * r, Math.sin(outer) * r);
+      ctx.lineTo(Math.cos(inner) * r * 0.45, Math.sin(inner) * r * 0.45);
+    }
+    ctx.closePath();
+    ctx.fillStyle = color;
+    ctx.shadowColor = color;
+    ctx.shadowBlur = 10;
+    ctx.fill();
+    // 夕景背景でもはっきり見えるよう、細い縁取りを追加
+    ctx.shadowBlur = 0;
+    ctx.lineWidth = 1.4;
+    ctx.strokeStyle = isDarkMode()
+      ? "rgba(255, 255, 255, 0.55)"
+      : "rgba(15, 23, 42, 0.55)";
+    ctx.stroke();
+    ctx.restore();
+  };
+
+  const spawnStar = () => {
+    const roll = Math.random();
+    const dark = isDarkMode();
+    let type = "small";
+    let points = 1;
+    let r = 10;
+    let speed = 135 + Math.random() * 65;
+    let color = dark ? "#38BDF8" : "#FFFFFF";
+
+    if (roll > 0.78) {
+      type = "orange";
+      points = 5;
+      r = 11;
+      speed = 235 + Math.random() * 75;
+      color = "#F97316";
+    } else if (roll > 0.4) {
+      type = "large";
+      points = 3;
+      r = 16;
+      speed = 155 + Math.random() * 55;
+      color = dark ? "#FFFFFF" : "#0284C7";
+    }
+
+    stars.push({
+      x: 24 + Math.random() * (W - 48),
+      y: -20,
+      r,
+      speed,
+      points,
+      color,
+      type,
+    });
+  };
+
+  const render = () => {
+    ctx.clearRect(0, 0, W, H);
+
+    // 落ちてくる星を描画
+    stars.forEach((s) => drawStarShape(s.x, s.y, s.r, s.color));
+
+    // かご（キャッチャー）を描画
+    ctx.save();
+    ctx.fillStyle = "#F97316";
+    ctx.shadowColor = "rgba(249, 115, 22, 0.5)";
+    ctx.shadowBlur = 8;
+    ctx.beginPath();
+    ctx.roundRect(basket.x - basket.w / 2, basket.y - basket.h / 2, basket.w, basket.h, 9);
+    ctx.fill();
+    ctx.fillStyle = "rgba(255,255,255,0.45)";
+    ctx.beginPath();
+    ctx.roundRect(basket.x - basket.w / 2 + 8, basket.y - basket.h / 2 + 3, basket.w - 16, 4, 2);
+    ctx.fill();
+    ctx.restore();
+
+    // 得点ポップアップ
+    popups.forEach((p) => {
+      ctx.save();
+      ctx.globalAlpha = Math.max(0, p.life);
+      ctx.font = "bold 18px sans-serif";
+      ctx.textAlign = "center";
+      ctx.lineWidth = 3.5;
+      ctx.strokeStyle = "rgba(15, 23, 42, 0.78)";
+      ctx.strokeText(`+${p.points}`, p.x, p.y);
+      ctx.fillStyle = p.color;
+      ctx.fillText(`+${p.points}`, p.x, p.y);
+      ctx.restore();
+    });
+  };
+
+  const finishGame = () => {
+    running = false;
+    if (rafId) {
+      cancelAnimationFrame(rafId);
+      rafId = null;
+    }
+    timeEl.textContent = "0";
+    resultScoreEl.textContent = String(score);
+    if (score >= SUPER_SCORE) {
+      resultBadge.textContent = "AMAZING!!";
+      resultBadge.classList.remove("is-retry");
+      resultMsgEl.textContent = "すごい！！101点超えの圧巻スコア！横浜の空の星をほとんど独り占めですね✨";
+    } else if (score >= CLEAR_SCORE) {
+      resultBadge.textContent = "CLEAR!";
+      resultBadge.classList.remove("is-retry");
+      resultMsgEl.textContent = "おめでとうございます！80点クリア達成！101点超えにも挑戦してみてください！";
+    } else {
+      resultBadge.textContent = "RETRY?";
+      resultBadge.classList.add("is-retry");
+      resultMsgEl.textContent = `あと ${CLEAR_SCORE - score} 点でクリア！もう一回挑戦しよう！`;
+    }
+    resultOverlay.hidden = false;
+  };
+
+  const loop = (now) => {
+    if (!running) return;
+    const dt = Math.min(0.05, (now - lastTime) / 1000);
+    lastTime = now;
+
+    timeLeft = Math.max(0, timeLeft - dt);
+    timeEl.textContent = Math.ceil(timeLeft).toString();
+
+    if (timeLeft <= 0) {
+      finishGame();
+      return;
+    }
+
+    // キーボード操作
+    const moveSpeed = 380;
+    if (keys.left) basket.x -= moveSpeed * dt;
+    if (keys.right) basket.x += moveSpeed * dt;
+    basket.x = Math.max(basket.w / 2, Math.min(W - basket.w / 2, basket.x));
+
+    // 星の出現
+    spawnTimer -= dt;
+    if (spawnTimer <= 0) {
+      spawnStar();
+      spawnTimer = 0.28 + Math.random() * 0.14;
+    }
+
+    // 星の更新と当たり判定
+    for (let i = stars.length - 1; i >= 0; i--) {
+      const s = stars[i];
+      s.y += s.speed * dt;
+
+      const hitY = s.y + s.r >= basket.y - basket.h / 2 && s.y - s.r <= basket.y + basket.h / 2;
+      const hitX = s.x + s.r >= basket.x - basket.w / 2 && s.x - s.r <= basket.x + basket.w / 2;
+
+      if (hitX && hitY) {
+        score += s.points;
+        scoreEl.textContent = String(score);
+        popups.push({ x: s.x, y: basket.y - 18, points: s.points, color: s.color, life: 1 });
+        stars.splice(i, 1);
+      } else if (s.y - s.r > H) {
+        stars.splice(i, 1);
+      }
+    }
+
+    // ポップアップ更新
+    for (let i = popups.length - 1; i >= 0; i--) {
+      popups[i].y -= 42 * dt;
+      popups[i].life -= dt * 1.4;
+      if (popups[i].life <= 0) popups.splice(i, 1);
+    }
+
+    render();
+    rafId = requestAnimationFrame(loop);
+  };
+
+  const startGame = () => {
+    running = true;
+    timeLeft = GAME_DURATION;
+    score = 0;
+    spawnTimer = 0.1;
+    stars = [];
+    popups = [];
+    basket.x = W / 2;
+    timeEl.textContent = String(GAME_DURATION);
+    scoreEl.textContent = "0";
+    startOverlay.hidden = true;
+    resultOverlay.hidden = true;
+    lastTime = performance.now();
+    rafId = requestAnimationFrame(loop);
+  };
+
+  const openModal = () => {
+    modal.hidden = false;
+    document.body.style.overflow = "hidden";
+    running = false;
+    timeEl.textContent = String(GAME_DURATION);
+    scoreEl.textContent = "0";
+    startOverlay.hidden = false;
+    resultOverlay.hidden = true;
+    stars = [];
+    popups = [];
+    basket.x = W / 2;
+    render();
+  };
+
+  const closeModal = () => {
+    running = false;
+    if (rafId) {
+      cancelAnimationFrame(rafId);
+      rafId = null;
+    }
+    modal.hidden = true;
+    document.body.style.overflow = "";
+  };
+
+  const updateBasketFromClientX = (clientX) => {
+    const rect = canvas.getBoundingClientRect();
+    const scaleX = W / Math.max(1, rect.width);
+    const x = (clientX - rect.left) * scaleX;
+    basket.x = Math.max(basket.w / 2, Math.min(W - basket.w / 2, x));
+  };
+
+  boardEl.addEventListener("pointermove", (e) => {
+    if (!running) return;
+    updateBasketFromClientX(e.clientX);
+  });
+
+  boardEl.addEventListener(
+    "touchmove",
+    (e) => {
+      if (!running || !e.touches.length) return;
+      e.preventDefault();
+      updateBasketFromClientX(e.touches[0].clientX);
+    },
+    { passive: false }
+  );
+
+  document.addEventListener("keydown", (e) => {
+    if (e.key === "ArrowLeft") keys.left = true;
+    if (e.key === "ArrowRight") keys.right = true;
+    if (e.key === "Escape" && !modal.hidden) closeModal();
+  });
+
+  document.addEventListener("keyup", (e) => {
+    if (e.key === "ArrowLeft") keys.left = false;
+    if (e.key === "ArrowRight") keys.right = false;
+  });
+
+  starOverlay.addEventListener("click", () => {
+    if (starOverlay.classList.contains("is-complete")) {
+      openModal();
+    }
+  });
+
+  if (startBtn) startBtn.addEventListener("click", startGame);
+  if (retryBtn) retryBtn.addEventListener("click", startGame);
+  if (closeBtn) closeBtn.addEventListener("click", closeModal);
+  if (resultCloseBtn) resultCloseBtn.addEventListener("click", closeModal);
+  if (backdrop) backdrop.addEventListener("click", closeModal);
 }
